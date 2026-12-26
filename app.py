@@ -9,6 +9,7 @@ import streamlit as st
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import portfolio as pf
+from trade_report import report, schedule, dated_holdings
 from account_store import Store
 from turso_account import Turso
 import market_data as surge
@@ -62,9 +63,9 @@ def grid(data):
         return
     fmt={}
     for col in data.columns:
-        if col in ('수익률','계좌 수익률','S&P 500','목표 수익률','60일 수익률','120일 수익률','매출 성장률','EPS 성장률','일 변동성'):
+        if col in ('당시 시가 대비','수익률','계좌 수익률','S&P 500','목표 수익률','60일 수익률','120일 수익률','매출 성장률','EPS 성장률','일 변동성'):
             fmt[col]=st.column_config.NumberColumn(format="%.2f%%")
-        elif col in ('종가','매수가','거래가','수수료','평가액','예상 매수액','20일선','회복 기준','손익','최고 종가','손절가','추적 매도가','실현 손익','현금'):
+        elif col in ('매수 기준가','초기 손절가','당시 시가','가정 매도가','가정 순손익','종가','매수가','거래가','수수료','평가액','예상 매수액','20일선','회복 기준','손익','최고 종가','손절가','추적 매도가','실현 손익','현금'):
             fmt[col]=st.column_config.NumberColumn(format="dollar")
         elif col=='점수':
             fmt[col]=st.column_config.NumberColumn(format="%.2f")
@@ -190,7 +191,7 @@ if refresh.button("다시 읽기",width="stretch"):
     ranking.clear()
     st.rerun()
 if info:
-    msg="다음 거래일 매수 검토" if not info['wait'] else f"{info['wait']}거래일 후 매수 검토"
+    _,msg=schedule(info)
     st.caption(f"{msg}　·　신규 여유 {max(0,limit-len(pos))}자리　·　매도 조건은 매일 점검　·　주문은 자동 전송하지 않습니다.")
 if view in (None,"보유·거래"):
     st.subheader("C　보유 종목")
@@ -202,7 +203,7 @@ if view in (None,"보유·거래"):
         flags=hold[hold.판단.isin(['손절','추적 매도','기간 만료'])]
         if len(flags):
             st.warning('최근 종가 기준 매도 신호　'+' / '.join(flags.종목.map(ticker_label)+' · '+flags.판단)+'　다음 거래일 시가 기준으로 검토하세요.')
-        grid(hold)
+        grid(dated_holdings(hold))
         st.caption("손절가는 매수가의 85%, 추적 매도가는 매수가와 보유 중 최고 종가 중 큰 값의 80%입니다. 교체 검토는 20일 이상 보유 후 50일선 하회 표시입니다. 자리와 대체 후보를 함께 확인하세요.")
         if (hold['가격 이력']!='정상').any():
             st.warning("가격 이력이 비어 있는 종목은 최고 종가와 추적 매도가를 표시하지 않습니다.")
@@ -255,17 +256,9 @@ elif view in ("매수 후보","재진입"):
     else:
         st.subheader("매수 검토 순서")
         plan=orders(info,slots,hold,watchlist,ranked,cash,nav,liquid)
-        if (date.today()-asof).days>5:
-            plan['예상 수량']=0
-            plan['예상 매수액']=0
-        if not limit or limit<=len(pos):
-            st.info("신규 매수 자리가 없습니다. 기존 보유 비중은 그대로 유지합니다.")
-        if not plan.empty:
-            grid(plan)
-        else:
-            st.info("신규 후보가 없습니다. 여유 자금은 현금으로 유지합니다.")
-        st.caption("예상 수량은 기준 종가와 편도 비용 0.1%를 적용한 정수 주입니다. 실제 매수 시 다음 시가와 잔여 현금으로 다시 계산하세요. 검토일이 아니면 수량은 0입니다.")
-        st.subheader("복합 성장형 상위 20개")
+        prior=info.get('recent_signals',[])
+        ranked=report(info,plan,ranked,prior,nav,grid,named)
+        st.subheader("상위 20개 후보 · 매수 판정 별도 확인")
         st.caption(f"기본 추세 통과 {core_count:,}개　·　기관 보고 분기 {period}　·　점수는 순위 비교용이며 확률이 아닙니다.")
         grid(ranked)
         st.caption("수익률·성장률·변동성은 %, 마진 개선폭은 %p입니다. 보유 중인 종목은 매수 검토 순서에서 제외합니다.")
