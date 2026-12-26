@@ -17,7 +17,7 @@ from account_view import holding_table, orders, performance, reentries
 
 st.set_page_config(page_title="SurgeLab · 전략 C",page_icon="📈",layout="wide",initial_sidebar_state="collapsed")
 st.markdown("""<style>
-.block-container{max-width:1480px;padding-top:2.2rem;padding-bottom:3rem}
+.stMain .block-container{box-sizing:border-box;width:100%;max-width:none;padding:2.2rem clamp(0.5rem,1.2vw,1.5rem) 3rem}
 .hero{background:linear-gradient(105deg,#0c263c,#104857);color:#fff;border-radius:18px;padding:22px 28px;margin-bottom:16px}
 .hero b{color:#6fedd0;font-size:12px;letter-spacing:2px}.hero h1{color:white;font-size:29px;letter-spacing:-1px;padding:4px 0}
 .hero div{color:#d1e6eb;font-size:14px}div[data-testid=stMetric]{border:1px solid #91aaa83d;border-radius:13px;padding:13px 16px}
