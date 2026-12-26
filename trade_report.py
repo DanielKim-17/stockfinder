@@ -105,7 +105,9 @@ def decorate(frame,timing):
     return result[first+[c for c in result if c not in first]]
 
 
-def report(info,plan,ranked,prior,nav,grid,named,timing):
+def report(info,plan,ranked,prior,nav,grid,named,timing=None):
+    if timing is None:
+        timing=info.get('timing') or {}
     table=decorate(signals(info,plan,prior,nav),timing)
     st.caption("별이 많을수록 매수 시점 검토 우선순위가 높습니다. 실제 매수는 ‘판정’이 매수 검토이고 예상 수량이 1주 이상일 때만 검토하세요. 별점은 수익 확률이나 주문 조건이 아닙니다.")
     if not timing and (len(plan) or len(ranked)):

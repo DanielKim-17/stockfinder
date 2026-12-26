@@ -259,8 +259,10 @@ elif view in ("매수 후보","재진입"):
         st.subheader("매수 검토 순서")
         plan=orders(info,slots,hold,watchlist,ranked,cash,nav,liquid)
         prior=info.get('recent_signals',[])
-        timing=info.get('timing',{})
-        ranked=report(info,plan,ranked,prior,nav,grid,named,timing)
+        # Keep the seven-argument interface during rolling cloud deployments.
+        ranked=report(info,plan,ranked,prior,nav,grid,named)
+        if '추천 강도' not in ranked and not ranked.empty:
+            st.warning("별점 기능을 사용하려면 trade_report.py도 최신 버전으로 교체한 뒤 앱을 재시작하세요.")
         st.subheader("상위 20개 후보 · 추천 강도와 매수 판정")
         st.caption(f"기본 추세 통과 {core_count:,}개　·　기관 보고 분기 {period}　·　점수는 순위 비교용이며 확률이 아닙니다.")
         grid(ranked)
