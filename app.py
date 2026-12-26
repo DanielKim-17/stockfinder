@@ -63,7 +63,9 @@ def grid(data):
         return
     fmt={}
     for col in data.columns:
-        if col in ('당시 시가 대비','수익률','계좌 수익률','S&P 500','목표 수익률','60일 수익률','120일 수익률','매출 성장률','EPS 성장률','일 변동성'):
+        if col in ('판정 기준','제안 대응'):
+            fmt[col]=st.column_config.TextColumn(width='large' if col=='판정 기준' else 'medium')
+        elif col in ('당시 시가 대비','수익률','계좌 수익률','S&P 500','목표 수익률','60일 수익률','120일 수익률','매출 성장률','EPS 성장률','일 변동성'):
             fmt[col]=st.column_config.NumberColumn(format="%.2f%%")
         elif col in ('매수 기준가','초기 손절가','당시 시가','가정 매도가','가정 순손익','종가','매수가','거래가','수수료','평가액','예상 매수액','20일선','회복 기준','손익','최고 종가','손절가','추적 매도가','실현 손익','현금'):
             fmt[col]=st.column_config.NumberColumn(format="dollar")
@@ -257,8 +259,9 @@ elif view in ("매수 후보","재진입"):
         st.subheader("매수 검토 순서")
         plan=orders(info,slots,hold,watchlist,ranked,cash,nav,liquid)
         prior=info.get('recent_signals',[])
-        ranked=report(info,plan,ranked,prior,nav,grid,named)
-        st.subheader("상위 20개 후보 · 매수 판정 별도 확인")
+        timing=info.get('timing',{})
+        ranked=report(info,plan,ranked,prior,nav,grid,named,timing)
+        st.subheader("상위 20개 후보 · 추천 강도와 매수 판정")
         st.caption(f"기본 추세 통과 {core_count:,}개　·　기관 보고 분기 {period}　·　점수는 순위 비교용이며 확률이 아닙니다.")
         grid(ranked)
         st.caption("수익률·성장률·변동성은 %, 마진 개선폭은 %p입니다. 보유 중인 종목은 매수 검토 순서에서 제외합니다.")

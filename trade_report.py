@@ -67,8 +67,52 @@ def signals(info,plan,prior,nav,now=None):
     return pd.DataFrame(rows)
 
 
-def report(info,plan,ranked,prior,nav,grid,named):
-    table=signals(info,plan,prior,nav)
+RULES=[
+    ('★☆☆☆☆','추세 약화','종가가 20일선 미만','20일선 회복 확인'),
+    ('★★☆☆☆','단기 과열','20일선 이격률 +10% 이상','추격 보류 후 이격 축소 확인'),
+    ('★★★★★','거래량 동반 돌파','직전 10일 종가 범위 10% 이내에서 고점 돌파, 거래량이 직전 20일 평균의 130% 이상','다음 시가와 매수 기준가 우선 비교'),
+    ('★★★★☆','조정 후 반등','최근 과열 기준가에서 5% 이상 하락 후 전일보다 상승, 20일선 이상','반등 유지 여부 확인'),
+    ('★★★☆☆','강한 상승 추세','60일 상승률 30% 이상','후보 유지, 직전 상승폭 확인'),
+    ('★★★☆☆','일반 후보','60일 상승률 30% 미만','기본 매수 조건 확인'),
+]
+FIELDS=['추천 강도','매수 상태','판정 기준','제안 대응']
+
+
+def grade(data):
+    if not data:
+        return ('—','자료 부족','81일 종가 또는 최근 거래량 미확인','시세 업데이트 후 재확인')
+    gap=data['gap']
+    return RULES[0 if gap<0 else 1 if gap>=10 else 2 if data['brk'] else
+                 3 if data['dip'] else 4 if data['gain']>=30 else 5]
+
+
+def decorate(frame,timing):
+    if frame.empty:
+        return frame
+    result=frame.copy()
+    details=[]
+    for row in result.to_dict('records'):
+        data=timing.get(row['종목'])
+        stars,state,rule,action=grade(data)
+        if data:
+            rule=f"20일선 {data['gap']:+.1f}% · 60일 {data['gain']:+.1f}% · {rule}"
+        if row['판정']!='매수 검토':
+            action='추가 매수 제외' if row['판정']=='보유 중' else '대기 · '+row['판정']
+        details.append((stars,state,rule,action))
+    for name,values in zip(FIELDS,zip(*details)):
+        result[name]=values
+    first=['종목','추천 강도','매수 상태','판정','제안 대응','판정 기준']
+    return result[first+[c for c in result if c not in first]]
+
+
+def report(info,plan,ranked,prior,nav,grid,named,timing):
+    table=decorate(signals(info,plan,prior,nav),timing)
+    st.caption("별이 많을수록 매수 시점 검토 우선순위가 높습니다. 실제 매수는 ‘판정’이 매수 검토이고 예상 수량이 1주 이상일 때만 검토하세요. 별점은 수익 확률이나 주문 조건이 아닙니다.")
+    if not timing and (len(plan) or len(ranked)):
+        st.warning("별점 자료가 없습니다. PC에서 시세를 확인하고 클라우드용 market.sqlite3를 갱신하세요.")
+    with st.expander("별점별 판정 기준과 제안 대응"):
+        st.table(pd.DataFrame(RULES,columns=FIELDS))
+        st.caption("위에서부터 처음 맞는 조건을 적용합니다. 20일선 이격률은 종가가 20일 평균보다 높은 비율입니다. 과열 기준가는 5·10·15·20거래일 전 중 60일 상승률 30% 이상 또는 20일선 이격률 10% 이상인 가장 최근 종가입니다. 돌파와 반등은 현재 차트 기준이며 과거 후보 선정 여부는 요구하지 않습니다.")
     entry,message=schedule(info)
     active=table[table['예상 수량']>0] if len(table) else table
     if len(active):
@@ -99,4 +143,4 @@ def report(info,plan,ranked,prior,nav,grid,named):
         mapping=dict(zip(table['종목'],table[col])) if len(table) else {}
         values=marked['종목'].map(mapping)
         marked.insert(1,col,values.fillna('보유 중') if col=='판정' else values)
-    return marked
+    return decorate(marked,timing)
